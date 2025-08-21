@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pixel Art Maker</title>
+  <style>
+    :root { --cell-size: 20px; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, Arial, sans-serif; background: #387ece; color: #e2e8f0;
+      display: grid; place-items: center; min-height: 100vh; padding: 24px;
+    }
+    .app {
+      width: min(100%, 900px);
+      background: #0b1220; border: 1px solid #1f2937; border-radius: 16px; padding: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.35);
+    }
+    .title { font-size: 20px; font-weight: 700; margin: 4px 0 12px; letter-spacing: .4px; }
+    .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+    .bar > * { height: 40px; }
+
+    input[type="number"] { width: 90px; }
+    input[type="number"], input[type="color"], button {
+      background: #0f172a; color: #e2e8f0; border: 1px solid #334155; border-radius: 10px; padding: 8px 10px;
+      outline: none;
+    }
+    button { cursor: pointer; }
+    button:hover { border-color: #64748b; }
+    button.active { background: #1f2937; border-color: #8b5cf6; }
+
+    .grid {
+      background: #0a0f1e; border: 1px solid #1f2937; border-radius: 12px; overflow: hidden;
+      display: grid; touch-action: none; user-select: none; width: 100%; aspect-ratio: 1 / 1;
+    }
+    .cell {
+      background: #0a0f1e; border: 1px solid #111827; width: 100%; height: 100%;
+    }
+    .no-lines .cell { border-color: transparent; }
+
+    .footer { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 12px; color: #94a3b8; }
+    .hint { opacity: .8; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="title"> Pixel Art Maker!!</div>
+    <div class="bar">
+      <label>Color <input type="color" id="color" value="#3b82f6" /></label>
+      <label>Grid <input type="number" id="size" value="16" min="4" max="64" step="1" /> x <span id="sizeOut">16</span></label>
+      <button id="make">Create Grid</button>
+      <button id="eraser">Eraser</button>
+      <button id="clear">Clear</button>
+      <button id="lines">Toggle Gridlines</button>
+    </div>
+
+    <div id="grid" class="grid"></div>
+
+    <div class="footer">
+      <span class="hint">Tip: click/drag to paint. Right-click/drag to erase. On mobile, long-press to toggle eraser.</span>
+      <span id="status"></span>
+    </div>
+  </div>
+
+  <script>
+    const gridEl = document.getElementById('grid');
+    const sizeInput = document.getElementById('size');
+    const sizeOut = document.getElementById('sizeOut');
+    const colorInput = document.getElementById('color');
+    const makeBtn = document.getElementById('make');
+    const eraserBtn = document.getElementById('eraser');
+    const clearBtn = document.getElementById('clear');
+    const linesBtn = document.getElementById('lines');
+    const statusEl = document.getElementById('status');
+
+    let isDrawing = false;
+    let erasing = false;
+    let pressTimer = null; // for mobile long-press to toggle eraser
+
+    function makeGrid(n = 16) {
+      n = Math.max(4, Math.min(64, parseInt(n) || 16));
+      sizeInput.value = n; sizeOut.textContent = n;
+      gridEl.innerHTML = '';
+      gridEl.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
+      gridEl.style.gridTemplateRows = `repeat(${n}, 1fr)`;
+      const frag = document.createDocumentFragment();
+      for (let i = 0; i < n * n; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        frag.appendChild(cell);
+      }
+      gridEl.appendChild(frag);
+      setStatus(`Grid: ${n}×${n}`);
+    }
+
+    function setStatus(msg) { statusEl.textContent = msg; }
+
+    // Painting logic using pointer events
+    gridEl.addEventListener('pointerdown', (e) => {
+      if (!(e.target && e.target.classList.contains('cell'))) return;
+      isDrawing = true;
+      gridEl.setPointerCapture(e.pointerId);
+      paint(e.target, e.button === 2 || erasing);
+      // Start long-press timer (600ms) to toggle eraser on mobile
+      pressTimer = setTimeout(() => {
+        erasing = !erasing; updateEraserUI();
+      }, 600);
+    });
+    gridEl.addEventListener('pointermove', (e) => {
+      if (!isDrawing) return;
+      if (e.target && e.target.classList.contains('cell')) {
+        paint(e.target, e.buttons === 2 || erasing);
+      }
+    });
+    gridEl.addEventListener('pointerup', (e) => {
+      isDrawing = false;
+      clearTimeout(pressTimer);
+    });
+    gridEl.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    function paint(cell, erase = false) {
+      cell.style.background = erase ? '#0a0f1e' : colorInput.value;
+    }
+
+    // Controls
+    makeBtn.addEventListener('click', () => makeGrid(sizeInput.value));
+    sizeInput.addEventListener('input', () => sizeOut.textContent = sizeInput.value);
+
+    eraserBtn.addEventListener('click', () => { erasing = !erasing; updateEraserUI(); });
+    function updateEraserUI() { eraserBtn.classList.toggle('active', erasing); setStatus(erasing ? 'Eraser ON' : 'Eraser OFF'); }
+
+    clearBtn.addEventListener('click', () => {
+      gridEl.querySelectorAll('.cell').forEach(c => c.style.background = '#0a0f1e');
+      setStatus('Cleared');
+    });
+
+    linesBtn.addEventListener('click', () => gridEl.classList.toggle('no-lines'));
+
+    // Init
+    makeGrid(16);
+  </script>
+</body>
+</html>
